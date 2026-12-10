@@ -1,32 +1,35 @@
-# React + TypeScript + Vite
+# Piyush Barik — Cinematic 3D Personal Portfolio
 
-This template provides a minimal setup to get React working in Vite with HMR and some Oxlint rules.
+Interactive 3D personal portfolio built with React, TypeScript, Vite, Tailwind CSS, Three.js (`@react-three/fiber` & `@react-three/drei`), GSAP, and Framer Motion.
 
-Currently, two official plugins are available:
+## Overview
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
+- **Hero**: Full-bleed 3D wireframe terrain, particle field, and interactive 3D Intelligence Globe
+- **About**: Editorial profile (`Beyond the Code.`) with portrait and positioning overview
+- **Domains of Exploration**: Interactive 3D visual metaphors across Cybersecurity, Defence Technology, and Geopolitics & International Affairs
+- **Projects**: Dedicated interactive presentations for **DRISHTI** (with classified defence-project overlays) and **FCCPS**
+- **Skills, Experience, Education, Leadership, Geopolitics & Contact**: Interactive technical constellation, timelines, strategic globe, resume download, and direct contact channels
 
-## React Compiler
+## Tech Stack
 
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
+- React 19, TypeScript, Vite 6
+- Tailwind CSS v4
+- Three.js, React Three Fiber, Drei
+- GSAP (`ScrollTrigger`), Framer Motion, Lucide React
 
-## Expanding the Oxlint configuration
+## Local Development
 
-If you are developing a production application, we recommend enabling type-aware lint rules by installing `tsrs` and editing `.oxlintrc.json`:
-
-```json
-{
-  "$schema": "./node_modules/oxlint/configuration_schema.json",
-  "plugins": ["react", "typescript", "oxc"],
-  "options": {
-    "typeAware": true
-  },
-  "rules": {
-    "react/rules-of-hooks": "error",
-    "react/only-export-components": ["warn", { "allowConstantExport": true }]
-  }
-}
+```bash
+npm install
+npm run dev
 ```
 
-See the [Oxlint rules documentation](https://oxc.rs/docs/guide/usage/linter/rules) for the full list of rules and categories.
+## Production Build
+
+```bash
+npm run build
+```
+
+## Configuration
+
+Portfolio copy, projects, links, and contact details are centralized in `src/data/portfolio.ts`.
