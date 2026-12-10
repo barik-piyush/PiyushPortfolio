@@ -36,7 +36,46 @@ function createGreatCircleCurve(
 }
 
 function AtmosphereShell({ radius }: { radius: number }) {
-  const shaderMat = useMemo(
+  const outerHaloMat = useMemo(
+    () =>
+      new THREE.ShaderMaterial({
+        uniforms: {
+          uColor: { value: new THREE.Color('#1677FF') },
+          uCyan: { value: new THREE.Color('#43D9FF') },
+        },
+        vertexShader: `
+          varying vec3 vNormal;
+          varying vec3 vViewPos;
+          void main() {
+            vNormal = normalize(normalMatrix * normal);
+            vec4 mvPosition = modelViewMatrix * vec4(position, 1.0);
+            vViewPos = -mvPosition.xyz;
+            gl_Position = projectionMatrix * mvPosition;
+          }
+        `,
+        fragmentShader: `
+          uniform vec3 uColor;
+          uniform vec3 uCyan;
+          varying vec3 vNormal;
+          varying vec3 vViewPos;
+          void main() {
+            vec3 viewDir = normalize(vViewPos);
+            // On BackSide, -dot(viewDir, vNormal) is 0 at outer edge and ~1 behind center
+            float depth = clamp(-dot(viewDir, vNormal), 0.0, 1.0);
+            float intensity = pow(depth, 4.2);
+            vec3 col = mix(uColor, uCyan, smoothstep(0.35, 0.85, depth));
+            gl_FragColor = vec4(col, intensity * 0.42);
+          }
+        `,
+        transparent: true,
+        blending: THREE.AdditiveBlending,
+        side: THREE.BackSide,
+        depthWrite: false,
+      }),
+    []
+  );
+
+  const innerRimMat = useMemo(
     () =>
       new THREE.ShaderMaterial({
         uniforms: {
@@ -61,44 +100,51 @@ function AtmosphereShell({ radius }: { radius: number }) {
           void main() {
             vec3 viewDir = normalize(vViewPos);
             float rim = 1.0 - max(0.0, dot(viewDir, vNormal));
-            float intensity = pow(rim, 3.4);
-            vec3 col = mix(uColor, uCyan, pow(rim, 5.0));
-            gl_FragColor = vec4(col, intensity * 0.42);
+            float intensity = pow(rim, 3.2);
+            vec3 col = mix(uColor, uCyan, pow(rim, 4.5));
+            gl_FragColor = vec4(col, intensity * 0.36);
           }
         `,
         transparent: true,
         blending: THREE.AdditiveBlending,
-        side: THREE.BackSide,
+        side: THREE.FrontSide,
         depthWrite: false,
       }),
     []
   );
 
   return (
-    <mesh scale={1.16} material={shaderMat}>
-      <sphereGeometry args={[radius, 48, 48]} />
-    </mesh>
+    <>
+      <mesh scale={1.22} material={outerHaloMat}>
+        <sphereGeometry args={[radius, 48, 48]} />
+      </mesh>
+      <mesh scale={1.003} material={innerRimMat}>
+        <sphereGeometry args={[radius, 48, 48]} />
+      </mesh>
+    </>
   );
 }
 
-interface GlobeContentProps {
-  variant: 'hero' | 'geopolitics';
-  reducedMotion: boolean;
-  isMobile: boolean;
+export interface IntelligenceGlobeProps {
+  variant?: 'hero' | 'geopolitics';
+  reducedMotion?: boolean;
+  isMobile?: boolean;
   focusRegionId?: string;
+  position?: [number, number, number];
+  scale?: number;
 }
 
-function GlobeContent({
-  variant,
-  reducedMotion,
-  isMobile,
+export function IntelligenceGlobeGroup({
+  variant = 'hero',
+  reducedMotion = false,
+  isMobile = false,
   focusRegionId,
-}: GlobeContentProps) {
+  position = [0, 0, 0],
+  scale = 1,
+}: IntelligenceGlobeProps) {
   const rootRef = useRef<THREE.Group>(null);
   const pulseRefs = useRef<Array<THREE.Mesh | null>>([]);
   const pointerTarget = useRef({ x: 0, y: 0 });
-  const entranceProgress = useRef(reducedMotion ? 1 : 0);
-  const { camera } = useThree();
 
   // Track mouse movement subtly across window
   useEffect(() => {
@@ -112,16 +158,6 @@ function GlobeContent({
     window.addEventListener('mousemove', onMove, { passive: true });
     return () => window.removeEventListener('mousemove', onMove);
   }, [reducedMotion, isMobile]);
-
-  // Camera entrance animation
-  useEffect(() => {
-    if (reducedMotion) {
-      camera.position.set(0, 0.25, variant === 'hero' ? 4.85 : 4.55);
-      camera.lookAt(0, 0, 0);
-    } else {
-      camera.position.set(0, 0.65, variant === 'hero' ? 6.4 : 5.6);
-    }
-  }, [camera, reducedMotion, variant]);
 
   // Latitude & Longitude wireframe lines
   const graticuleGeometry = useMemo(() => {
@@ -276,17 +312,6 @@ function GlobeContent({
   useFrame((state, delta) => {
     const t = state.clock.getElapsedTime();
 
-    // Smooth entrance camera zoom
-    if (!reducedMotion && entranceProgress.current < 1) {
-      entranceProgress.current = Math.min(1, entranceProgress.current + delta * 0.85);
-      const ease = 1 - Math.pow(1 - entranceProgress.current, 3);
-      const targetZ = variant === 'hero' ? 4.85 : 4.55;
-      const startZ = variant === 'hero' ? 6.4 : 5.6;
-      camera.position.z = THREE.MathUtils.lerp(startZ, targetZ, ease);
-      camera.position.y = THREE.MathUtils.lerp(0.65, 0.2, ease);
-      camera.lookAt(0, 0, 0);
-    }
-
     if (rootRef.current) {
       if (variant === 'hero') {
         if (!reducedMotion) {
@@ -331,11 +356,7 @@ function GlobeContent({
   });
 
   return (
-    <>
-      <ambientLight intensity={0.45} color="#C5D0DC" />
-      <directionalLight position={[4, 3, 5]} intensity={1.3} color="#43D9FF" />
-      <pointLight position={[-4, -2, -3]} intensity={0.9} color="#1677FF" />
-
+    <group position={position} scale={scale}>
       <group ref={rootRef} rotation={[0.24, -2.35, -0.08]}>
         {/* Dark core sphere */}
         <mesh>
@@ -432,6 +453,54 @@ function GlobeContent({
           sizeAttenuation
         />
       </points>
+    </group>
+  );
+}
+
+function StandaloneGlobeContent({
+  variant,
+  reducedMotion,
+  isMobile,
+  focusRegionId,
+}: {
+  variant: 'hero' | 'geopolitics';
+  reducedMotion: boolean;
+  isMobile: boolean;
+  focusRegionId?: string;
+}) {
+  const entranceProgress = useRef(reducedMotion ? 1 : 0);
+  const { camera } = useThree();
+
+  useEffect(() => {
+    if (reducedMotion) {
+      camera.position.set(0, 0.2, 5.25);
+      camera.lookAt(0, 0, 0);
+    } else {
+      camera.position.set(0, 0.6, 6.3);
+    }
+  }, [camera, reducedMotion]);
+
+  useFrame((_, delta) => {
+    if (!reducedMotion && entranceProgress.current < 1) {
+      entranceProgress.current = Math.min(1, entranceProgress.current + delta * 0.85);
+      const ease = 1 - Math.pow(1 - entranceProgress.current, 3);
+      camera.position.z = THREE.MathUtils.lerp(6.3, 5.25, ease);
+      camera.position.y = THREE.MathUtils.lerp(0.6, 0.2, ease);
+      camera.lookAt(0, 0, 0);
+    }
+  });
+
+  return (
+    <>
+      <ambientLight intensity={0.45} color="#C5D0DC" />
+      <directionalLight position={[4, 3, 5]} intensity={1.3} color="#43D9FF" />
+      <pointLight position={[-4, -2, -3]} intensity={0.9} color="#1677FF" />
+      <IntelligenceGlobeGroup
+        variant={variant}
+        reducedMotion={reducedMotion}
+        isMobile={isMobile}
+        focusRegionId={focusRegionId}
+      />
     </>
   );
 }
@@ -503,7 +572,7 @@ export function GlobeScene({
           camera={{ position: [0, 0.25, 4.85], fov: 42, near: 0.1, far: 100 }}
           gl={{ antialias: true, alpha: true, powerPreference: 'high-performance' }}
         >
-          <GlobeContent
+          <StandaloneGlobeContent
             variant={variant}
             reducedMotion={reducedMotion}
             isMobile={isMobile}
