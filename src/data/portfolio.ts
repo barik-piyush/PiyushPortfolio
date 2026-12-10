@@ -122,8 +122,7 @@ export const PORTFOLIO_CONFIG = {
     phoneHref: 'tel:+919078442147',
     linkedinLabel: 'Piyush Barik',
     linkedinUrl: 'https://www.linkedin.com/in/piyush-barik-753b84383',
-    // PLACEHOLDER: Supply your GitHub profile URL below when ready (e.g. 'https://github.com/yourusername')
-    githubUrl: null as string | null,
+    githubUrl: 'https://github.com/barik-piyush' as string | null,
     githubPlaceholderNote:
       'GitHub profile URL pending — set PORTFOLIO_CONFIG.contact.githubUrl in src/data/portfolio.ts.',
   },
